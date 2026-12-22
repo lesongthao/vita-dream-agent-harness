@@ -6,15 +6,26 @@
     selectedNodeId: "orchestrator",
     layer: "all",
     conf: "all",
+    hypQuery: "",
+    probeView: "both",
+    colorMode: "monochromatic",
+    paletteName: "blue",
     openHyps: new Set(["H-02", "H-04", "H-09"])
   };
 
   const SVG_NS = "http://www.w3.org/2000/svg";
-  const COLORS = {
-    observed: { fill: "#ecfdf5", stroke: "#065f46", badge: "#065f46" },
-    inferred: { fill: "#eff6ff", stroke: "#1e40af", badge: "#1e40af" },
-    risk: { fill: "#fef2f2", stroke: "#991b1b", badge: "#991b1b" }
-  };
+
+  function getActivePalette() {
+    const list = window.NEO_PALETTES[state.colorMode] || window.NEO_PALETTES.monochromatic;
+    return list.find((p) => p.name === state.paletteName) || list[0];
+  }
+
+  function statusColor(status) {
+    const pal = getActivePalette();
+    if (status === "observed") return { fill: "#d1fae5", header: pal.c4, stroke: "#000000", badge: "nb-badge-green" };
+    if (status === "risk") return { fill: "#fee2e2", header: pal.c2, stroke: "#000000", badge: "nb-badge-red" };
+    return { fill: "#dbeafe", header: pal.c1, stroke: "#000000", badge: "nb-badge-blue" };
+  }
 
   function el(tag, attrs, text) {
     const node = document.createElement(tag);
@@ -38,73 +49,126 @@
     return typeof obj === "string" ? obj : obj[state.lang] || obj.en;
   }
 
+  function showToast(msg) {
+    const box = document.getElementById("nbToast");
+    box.textContent = msg;
+    box.hidden = false;
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => { box.hidden = true; }, 1900);
+  }
+
+  function applyPalette() {
+    const pal = getActivePalette();
+    const r = document.documentElement.style;
+    r.setProperty("--main", pal.main);
+    r.setProperty("--background", pal.bg);
+    r.setProperty("--chart-1", pal.c1);
+    r.setProperty("--chart-2", pal.c2);
+    r.setProperty("--chart-3", pal.c3);
+    r.setProperty("--chart-4", pal.c4);
+    r.setProperty("--chart-5", pal.c5);
+    renderPaletteGrid();
+    renderArchitecture();
+  }
+
   function applyStaticI18n() {
-    const dict = window.HARNESS_DATA.i18n[state.lang];
+    const base = window.HARNESS_DATA.i18n[state.lang];
+    const extra = state.lang === "vi" ? {
+      bannerText: "Bài nộp Ngày 2 Phương án A: 5 probe thật (677 / 1.200 cr), 14 giả thuyết gắn chứng cứ, 12 ảnh chụp.",
+      brandTitle: "Vita Dream Harness", btnSearch: "Tìm kiếm", btnTheme: "Màu sắc",
+      ctaDiagram: "Xem sơ đồ kiến trúc", ctaHyps: "Duyệt 14 giả thuyết", ctaProbes: "Xem log P1 đến P5",
+      secTag1: "Phần 01", secTag2: "Phần 02", secTag3: "Phần 03", secTag4: "Phần 04", secTag5: "Phần 05",
+      lblExpandAll: "Mở tất cả", viewBoth: "Tất cả", viewTable: "Bảng tóm tắt", viewCards: "Thẻ trace",
+      stylingTitle: "Bảng màu Neobrutalism",
+      searchPh: "Lọc giả thuyết theo từ khóa, công cụ hoặc probe...",
+      cmdPh: "Nhảy tới giả thuyết, khối sơ đồ, probe hoặc thao tác..."
+    } : {
+      bannerText: "Day 2 Option A submission: 5 live probes (677 / 1,200 cr), 14 tagged hypotheses, 12 evidence screenshots.",
+      brandTitle: "Vita Dream Harness", btnSearch: "Search", btnTheme: "Styling",
+      ctaDiagram: "Inspect architecture", ctaHyps: "Browse 14 hypotheses", ctaProbes: "See P1 to P5 traces",
+      secTag1: "Section 01", secTag2: "Section 02", secTag3: "Section 03", secTag4: "Section 04", secTag5: "Section 05",
+      lblExpandAll: "Expand all", viewBoth: "All views", viewTable: "Summary table", viewCards: "Trace cards",
+      stylingTitle: "Neobrutalism Styling",
+      searchPh: "Filter hypotheses by keyword, tool, or probe...",
+      cmdPh: "Jump to hypothesis, diagram node, probe, or action..."
+    };
+    const dict = Object.assign({}, base, extra);
     document.documentElement.lang = state.lang;
     document.querySelectorAll("[data-i18n]").forEach((node) => {
       const key = node.getAttribute("data-i18n");
       if (dict[key]) node.textContent = dict[key];
     });
-    document.querySelectorAll(".lang-btn").forEach((btn) => {
-      btn.classList.toggle("is-active", btn.dataset.lang === state.lang);
+    document.getElementById("hypSearch").placeholder = dict.searchPh;
+    document.getElementById("cmdInput").placeholder = dict.cmdPh;
+    document.querySelectorAll(".nb-mini-tab").forEach((b) => {
+      b.classList.toggle("is-active", b.dataset.lang === state.lang);
     });
+  }
+
+  function renderMarquee() {
+    const items = state.lang === "vi"
+      ? ["69 MODEL (48 BẬT)", "11 LOẠI NODE DAG", "677 / 1.200 CREDIT", "SHELL 2 TẦNG", "TTS GẤP 35,8X", "ẢNH +26,7% PHỤ PHÍ", "LỆNH > GHI NHỚ > BRAND", "P1 ĐẾN P5 ĐÃ XÁC MINH"]
+      : ["69 MODELS (48 ON)", "11 DAG NODE TYPES", "677 / 1,200 CREDITS", "TWO-TIER SHELL", "35.8X TTS LOOP", "+26.7% IMAGE OVERHEAD", "USER > MEMORY > BRAND", "P1 TO P5 VERIFIED"];
+    const fill = (id) => {
+      const track = document.getElementById(id);
+      track.replaceChildren();
+      items.forEach((txt, i) => {
+        const badgeCls = i % 3 === 0 ? "nb-badge-yellow" : (i % 3 === 1 ? "nb-badge-green" : "nb-badge-blue");
+        const span = el("span", { class: "nb-marquee-item" });
+        span.append(el("span", { class: `nb-badge ${badgeCls}` }, txt));
+        track.append(span);
+      });
+    };
+    fill("marqueeTrack1");
+    fill("marqueeTrack2");
   }
 
   function renderKpis() {
     const wrap = document.getElementById("kpiGrid");
     wrap.replaceChildren();
-    window.HARNESS_DATA.kpis.forEach((k) => {
-      const card = el("div", { class: "kpi-card" });
+    const tints = ["nb-card-white", "nb-badge-yellow", "nb-badge-green", "nb-badge-red", "nb-badge-blue", "nb-badge-purple"];
+    window.HARNESS_DATA.kpis.forEach((k, i) => {
+      const card = el("div", { class: "nb-card nb-kpi-card nb-card-white" });
+      card.style.background = i === 0 ? "#ffffff" : (i === 1 ? "var(--chart-3)" : (i === 2 ? "var(--chart-4)" : (i === 3 ? "var(--chart-2)" : (i === 4 ? "var(--chart-1)" : "var(--chart-5)"))));
+      card.dataset.tint = tints[i];
       card.append(
-        el("span", { class: "kpi-val" }, k.val),
-        el("span", { class: "kpi-lbl" }, t(k.lbl)),
-        el("span", { class: "kpi-note" }, t(k.note))
+        el("span", { class: "nb-kpi-val" }, k.val),
+        el("span", { class: "nb-kpi-lbl" }, t(k.lbl)),
+        el("span", { class: "nb-kpi-note" }, t(k.note))
       );
       wrap.append(card);
     });
   }
 
   function edgeAnchor(src, dst) {
-    const sx = src.x + src.w / 2;
-    const sy = src.y + src.h / 2;
-    const dx = dst.x + dst.w / 2;
-    const dy = dst.y + dst.h / 2;
+    const sx = src.x + src.w / 2, sy = src.y + src.h / 2;
+    const dx = dst.x + dst.w / 2, dy = dst.y + dst.h / 2;
     if (Math.abs(dy - sy) > Math.abs(dx - sx) * 0.55) {
-      return dy > sy
-        ? [sx, src.y + src.h, dx, dst.y]
-        : [sx, src.y, dx, dst.y + dst.h];
+      return dy > sy ? [sx, src.y + src.h + 4, dx, dst.y] : [sx, src.y, dx, dst.y + dst.h + 4];
     }
-    return dx > sx
-      ? [src.x + src.w, sy, dst.x, dy]
-      : [src.x, sy, dst.x + dst.w, dy];
-  }
-
-  function drawBandLabels(svg) {
-    const bands = [
-      { y: 20, text: state.lang === "vi" ? "TẦNG 1: CỬA VÀO & ĐIỀU PHỐI ĐỒ THỊ" : "LAYER 1: ENTRY SURFACES & HUMAN GATES" },
-      { y: 142, text: state.lang === "vi" ? "TẦNG 2: NGỮ CẢNH, VÒNG LẶP & AN TOÀN" : "LAYER 2: CONTEXT, ORCHESTRATOR & GUARDRAILS" },
-      { y: 282, text: state.lang === "vi" ? "TẦNG 3: SHELL 2 CẤP & ĐỊNH TUYẾN MODEL" : "LAYER 3: TWO-TIER EXECUTION & MODEL ROUTER" },
-      { y: 422, text: state.lang === "vi" ? "TẦNG 4: TỰ QC, KHO ARTIFACT & ĐO LƯỜNG CREDIT" : "LAYER 4: SELF-QC, ARTIFACT STORE & METERING" }
-    ];
-    bands.forEach((b) => {
-      svg.append(svgEl("text", {
-        x: 30, y: b.y, fill: "#6b7280",
-        "font-size": 10.5, "font-weight": 700, "letter-spacing": "0.06em"
-      }, b.text));
-    });
+    return dx > sx ? [src.x + src.w + 4, sy, dst.x, dy] : [src.x, sy, dst.x + dst.w + 4, dy];
   }
 
   function renderArchitecture() {
     const svg = document.getElementById("harnessSvg");
     svg.replaceChildren();
     const defs = svgEl("defs");
-    [["solid", "#4b5563"], ["dashed", "#1e40af"]].forEach(([id, color]) => {
-      const m = svgEl("marker", { id: `arr-${id}`, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" });
+    [["solid", "#000000"], ["dashed", "#1e3a8a"]].forEach(([id, color]) => {
+      const m = svgEl("marker", { id: `nb-arr-${id}`, viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 6.5, markerHeight: 6.5, orient: "auto-start-reverse" });
       m.append(svgEl("path", { d: "M 0 1 L 10 5 L 0 9 z", fill: color }));
       defs.append(m);
     });
     svg.append(defs);
-    drawBandLabels(svg);
+
+    const bands = [
+      { y: 21, text: state.lang === "vi" ? "TẦNG 1 · CỬA VÀO & ĐIỂM DUYỆT" : "LAYER 1 · ENTRY SURFACES & HUMAN GATES" },
+      { y: 143, text: state.lang === "vi" ? "TẦNG 2 · NGỮ CẢNH, VÒNG LẶP & AN TOÀN" : "LAYER 2 · CONTEXT, ORCHESTRATOR & GUARDRAILS" },
+      { y: 283, text: state.lang === "vi" ? "TẦNG 3 · SHELL 2 TẦNG & ĐỊNH TUYẾN MODEL" : "LAYER 3 · TWO-TIER SHELL & MODEL ROUTER" },
+      { y: 423, text: state.lang === "vi" ? "TẦNG 4 · TỰ QC, ARTIFACT & HẠCH TOÁN" : "LAYER 4 · SELF-QC, ARTIFACT STORE & METERING" }
+    ];
+    bands.forEach((b) => {
+      svg.append(svgEl("text", { x: 30, y: b.y, fill: "#000000", "font-size": 10.5, "font-weight": 800, "letter-spacing": "0.05em" }, b.text));
+    });
 
     const byId = Object.fromEntries(window.HARNESS_ARCH.nodes.map((n) => [n.id, n]));
     window.HARNESS_ARCH.edges.forEach((e) => {
@@ -114,44 +178,26 @@
         ? `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`
         : `M ${x1} ${y1} L ${x2} ${y2}`;
       svg.append(svgEl("path", {
-        d, fill: "none",
-        stroke: e.dashed ? "#1e40af" : "#6b7280",
-        "stroke-width": e.dashed ? 1.4 : 1.5,
-        "stroke-dasharray": e.dashed ? "5 4" : "",
-        "marker-end": `url(#arr-${e.dashed ? "dashed" : "solid"})`,
-        opacity: 0.78
+        d, fill: "none", stroke: e.dashed ? "#1e3a8a" : "#000000",
+        "stroke-width": e.dashed ? 1.8 : 2,
+        "stroke-dasharray": e.dashed ? "6 4" : "",
+        "marker-end": `url(#nb-arr-${e.dashed ? "dashed" : "solid"})`
       }));
     });
 
     window.HARNESS_ARCH.nodes.forEach((n) => {
-      const palette = COLORS[n.status];
-      const g = svgEl("g", {
-        class: `svg-node${state.selectedNodeId === n.id ? " is-selected" : ""}`,
-        tabindex: "0", role: "button", "aria-label": t(n.title)
-      });
-      g.append(svgEl("rect", {
-        class: "node-box", x: n.x, y: n.y, width: n.w, height: n.h, rx: 8,
-        fill: palette.fill, stroke: palette.stroke, "stroke-width": state.selectedNodeId === n.id ? 2.4 : 1.4
-      }));
-      g.append(svgEl("text", {
-        x: n.x + 12, y: n.y + 27, fill: "#111827", "font-size": 12.8, "font-weight": 700
-      }, t(n.title)));
-      g.append(svgEl("text", {
-        x: n.x + 12, y: n.y + 47, fill: "#4b5563", "font-size": 10.6, "font-weight": 500
-      }, t(n.sub)));
-      g.append(svgEl("text", {
-        x: n.x + 12, y: n.y + n.h - 9, fill: palette.badge, "font-size": 9.8, "font-weight": 700
-      }, n.hyps.join(", ")));
-
-      const pick = () => {
-        state.selectedNodeId = n.id;
-        renderArchitecture();
-        renderInspector();
-      };
+      const c = statusColor(n.status);
+      const isSel = state.selectedNodeId === n.id;
+      const g = svgEl("g", { class: `svg-node${isSel ? " is-selected" : ""}`, tabindex: "0", role: "button", "aria-label": t(n.title) });
+      // Hard offset shadow (exact Neo-Brutalism 4px 4px 0 #000)
+      g.append(svgEl("rect", { class: "node-shadow", x: n.x + 4, y: n.y + 4, width: n.w, height: n.h, rx: 5, fill: "#000000" }));
+      g.append(svgEl("rect", { class: "node-box", x: n.x, y: n.y, width: n.w, height: n.h, rx: 5, fill: c.header, stroke: "#000000", "stroke-width": isSel ? 3.2 : 2 }));
+      g.append(svgEl("text", { x: n.x + 11, y: n.y + 25, fill: "#000000", "font-size": 12.6, "font-weight": 800 }, t(n.title)));
+      g.append(svgEl("text", { x: n.x + 11, y: n.y + 45, fill: "#000000", "font-size": 10.4, "font-weight": 600 }, t(n.sub)));
+      g.append(svgEl("text", { x: n.x + 11, y: n.y + n.h - 9, fill: "#000000", "font-size": 9.8, "font-weight": 800 }, n.hyps.join(", ")));
+      const pick = () => { state.selectedNodeId = n.id; renderArchitecture(); renderInspector(); };
       g.addEventListener("click", pick);
-      g.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); }
-      });
+      g.addEventListener("keydown", (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(); } });
       svg.append(g);
     });
     renderInspector();
@@ -162,38 +208,36 @@
     const node = window.HARNESS_ARCH.nodes.find((n) => n.id === state.selectedNodeId);
     if (!node) return;
     box.replaceChildren();
-    const head = el("div", { class: "inspector-head" });
-    const statusMap = {
+    const badgeCls = statusColor(node.status).badge;
+    const statusText = {
       observed: state.lang === "vi" ? "Xác minh trực tiếp" : "Directly observed",
       inferred: state.lang === "vi" ? "Suy luận mạnh" : "Strong inference",
-      risk: state.lang === "vi" ? "Rủi ro / khoảng trống" : "Gap / failure point"
-    };
-    const meta = el("div", { class: "inspector-meta" });
-    meta.append(el("span", { class: `chip chip-${node.status}` }, statusMap[node.status]));
-    head.append(meta, el("h3", {}, t(node.title)), el("p", { class: "panel-note" }, t(node.sub)));
-    const detail = el("p", { class: "inspector-body" }, t(node.detail));
-
+      risk: state.lang === "vi" ? "Rủi ro / lỗ hổng" : "Gap / failure point"
+    }[node.status];
+    const head = el("div", { class: "inspector-head" });
+    head.append(el("span", { class: `nb-badge ${badgeCls}` }, statusText), el("h3", {}, t(node.title)), el("p", { class: "nb-panel-note" }, t(node.sub)));
     const evWrap = el("div");
     evWrap.append(el("div", { class: "inspector-section-lbl" }, state.lang === "vi" ? "Loại bằng chứng" : "Evidence tags"));
     const evRow = el("div", { class: "tag-row" });
-    node.evidence.forEach((tag) => evRow.append(el("span", { class: "chip" }, tag)));
+    node.evidence.forEach((tag) => evRow.append(el("span", { class: "nb-badge nb-badge-neutral" }, tag)));
     evWrap.append(evRow);
-
     const hWrap = el("div");
     hWrap.append(el("div", { class: "inspector-section-lbl" }, state.lang === "vi" ? "Giả thuyết liên kết" : "Linked hypotheses"));
     const hRow = el("div", { class: "tag-row" });
     node.hyps.forEach((hid) => {
-      const btn = el("button", { type: "button", class: "link-btn" }, hid);
-      btn.addEventListener("click", () => jumpToHypothesis(hid));
-      hRow.append(btn);
+      const b = el("button", { type: "button", class: "nb-btn nb-btn-default nb-btn-xs" }, hid);
+      b.addEventListener("click", () => jumpToHypothesis(hid));
+      hRow.append(b);
     });
     hWrap.append(hRow);
-    box.append(head, detail, evWrap, hWrap);
+    box.append(head, el("p", { class: "inspector-body" }, t(node.detail)), evWrap, hWrap);
   }
 
   function jumpToHypothesis(hid) {
     state.layer = "all";
     state.conf = "all";
+    state.hypQuery = "";
+    document.getElementById("hypSearch").value = "";
     state.openHyps.add(hid);
     renderFilters();
     renderHypotheses();
@@ -201,7 +245,7 @@
     if (target) {
       target.classList.add("is-highlighted");
       target.scrollIntoView({ behavior: "smooth", block: "center" });
-      setTimeout(() => target.classList.remove("is-highlighted"), 1800);
+      setTimeout(() => target.classList.remove("is-highlighted"), 2000);
     }
   }
 
@@ -211,14 +255,25 @@
     lBar.replaceChildren();
     cBar.replaceChildren();
     window.HARNESS_DATA.layers.forEach((item) => {
-      const b = el("button", { type: "button", class: `filter-btn${state.layer === item.id ? " is-active" : ""}` }, t(item.label));
+      const b = el("button", { type: "button", class: `nb-tab-trigger${state.layer === item.id ? " is-active" : ""}` }, t(item.label));
       b.addEventListener("click", () => { state.layer = item.id; renderFilters(); renderHypotheses(); });
       lBar.append(b);
     });
     window.HARNESS_DATA.confLevels.forEach((item) => {
-      const b = el("button", { type: "button", class: `filter-btn${state.conf === item.id ? " is-active" : ""}` }, t(item.label));
+      const b = el("button", { type: "button", class: `nb-filter-pill${state.conf === item.id ? " is-active" : ""}` }, t(item.label));
       b.addEventListener("click", () => { state.conf = item.id; renderFilters(); renderHypotheses(); });
       cBar.append(b);
+    });
+  }
+
+  function filteredHypotheses() {
+    const q = state.hypQuery.trim().toLowerCase();
+    return window.HARNESS_DATA.hypotheses.filter((h) => {
+      if (state.layer !== "all" && h.layer !== state.layer) return false;
+      if (state.conf !== "all" && h.conf !== state.conf) return false;
+      if (!q) return true;
+      const hay = `${h.id} ${t(h.title)} ${t(h.claim)} ${t(h.evidence)} ${h.tags.join(" ")}`.toLowerCase();
+      return hay.includes(q);
     });
   }
 
@@ -226,81 +281,80 @@
     const list = document.getElementById("hypList");
     const counter = document.getElementById("hypCount");
     list.replaceChildren();
-    const rows = window.HARNESS_DATA.hypotheses.filter((h) =>
-      (state.layer === "all" || h.layer === state.layer) &&
-      (state.conf === "all" || h.conf === state.conf)
-    );
-    counter.textContent = state.lang === "vi" ? `Hiển thị ${rows.length} / 14 giả thuyết` : `Showing ${rows.length} / 14 hypotheses`;
+    const rows = filteredHypotheses();
+    counter.textContent = state.lang === "vi" ? `${rows.length} / 14 giả thuyết` : `${rows.length} / 14 hypotheses`;
+    if (!rows.length) {
+      list.append(el("div", { class: "nb-card nb-card-white nb-panel" }, state.lang === "vi" ? "Không tìm thấy giả thuyết phù hợp." : "No matching hypotheses."));
+      return;
+    }
 
     rows.forEach((h) => {
       const isOpen = state.openHyps.has(h.id);
-      const card = el("article", { class: "hyp-card", id: `hyp-${h.id}` });
-      const toggle = el("button", { type: "button", class: "hyp-toggle", "aria-expanded": String(isOpen) });
-      const top = el("div", { class: "hyp-top" });
-      const confLabel = h.conf === "observed"
-        ? (state.lang === "vi" ? "Xác minh trực tiếp" : "Observed")
-        : (state.lang === "vi" ? "Suy luận mạnh" : "Strong inference");
-      top.append(el("span", { class: "hyp-id" }, h.id), el("span", { class: `chip chip-${h.conf}` }, confLabel));
-      const tags = el("div", { class: "hyp-tags" });
-      h.tags.forEach((tag) => tags.append(el("span", { class: "chip" }, tag)));
-      toggle.append(top, el("div", { class: "hyp-title" }, t(h.title)), tags);
+      const item = el("article", { class: "nb-acc-item", id: `hyp-${h.id}` });
+      const trigger = el("button", { type: "button", class: "nb-acc-trigger", "data-conf": h.conf, "aria-expanded": String(isOpen) });
+      const top = el("div", { class: "nb-acc-top" });
+      const left = el("div", { class: "nb-acc-left" });
+      const confLabel = h.conf === "observed" ? (state.lang === "vi" ? "Trực tiếp" : "Observed") : (state.lang === "vi" ? "Suy luận" : "Inferred");
+      left.append(el("span", { class: "nb-acc-id" }, h.id), el("span", { class: "nb-badge nb-badge-neutral" }, confLabel));
+      const chev = svgEl("svg", { class: "nb-acc-chevron", width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2.8, "stroke-linecap": "round", "stroke-linejoin": "round" });
+      chev.append(svgEl("path", { d: "m6 9 6 6 6-6" }));
+      top.append(left, chev);
 
-      const details = el("div", { class: "hyp-details" });
-      if (!isOpen) details.hidden = true;
-      const mkBlock = (lbl, txt) => {
-        const b = el("div", { class: "hyp-block" });
+      const tags = el("div", { class: "tag-row" });
+      h.tags.forEach((tag) => tags.append(el("span", { class: "nb-badge nb-badge-neutral" }, tag)));
+      trigger.append(top, el("div", { class: "nb-acc-title" }, t(h.title)), tags);
+
+      const content = el("div", { class: "nb-acc-content" });
+      if (!isOpen) content.hidden = true;
+      const addBlk = (lbl, txt) => {
+        const b = el("div", { class: "nb-hyp-block" });
         b.append(el("strong", {}, lbl), el("span", {}, txt));
-        return b;
+        content.append(b);
       };
-      details.append(
-        mkBlock(state.lang === "vi" ? "Giả thuyết" : "Claim", t(h.claim)),
-        mkBlock(state.lang === "vi" ? "Bằng chứng hỗ trợ" : "Supporting evidence", t(h.evidence)),
-        mkBlock(state.lang === "vi" ? "Cách kiểm chứng ngược" : "Falsification test", t(h.falsify))
-      );
+      addBlk(state.lang === "vi" ? "Giả thuyết" : "Claim", t(h.claim));
+      addBlk(state.lang === "vi" ? "Bằng chứng hỗ trợ" : "Supporting evidence", t(h.evidence));
+      addBlk(state.lang === "vi" ? "Cách kiểm chứng ngược" : "Falsification test", t(h.falsify));
       if (h.shots.length) {
-        const tRow = el("div", { class: "thumb-row" });
+        const row = el("div", { class: "tag-row" });
         h.shots.forEach((s) => {
-          const btn = el("button", { type: "button", class: "thumb-btn" }, `${state.lang === "vi" ? "Xem ảnh" : "View screenshot"}: ${s.cap}`);
+          const btn = el("button", { type: "button", class: "nb-btn nb-btn-neutral nb-btn-xs" }, `${state.lang === "vi" ? "Mở ảnh" : "Screenshot"}: ${s.cap}`);
           btn.addEventListener("click", () => openLightbox(s.file, s.cap));
-          tRow.append(btn);
+          row.append(btn);
         });
-        details.append(tRow);
+        content.append(row);
       }
-      toggle.addEventListener("click", () => {
-        const nowOpen = !state.openHyps.has(h.id);
-        if (nowOpen) state.openHyps.add(h.id); else state.openHyps.delete(h.id);
-        details.hidden = !nowOpen;
-        toggle.setAttribute("aria-expanded", String(nowOpen));
+      trigger.addEventListener("click", () => {
+        const next = !state.openHyps.has(h.id);
+        if (next) state.openHyps.add(h.id); else state.openHyps.delete(h.id);
+        content.hidden = !next;
+        trigger.setAttribute("aria-expanded", String(next));
       });
-      card.append(toggle, details);
-      list.append(card);
+      item.append(trigger, content);
+      list.append(item);
     });
   }
 
   function renderProbes() {
+    document.getElementById("probeTableWrap").hidden = state.probeView === "cards";
+    document.getElementById("probeCards").hidden = state.probeView === "table";
+    document.querySelectorAll("[data-probe-view]").forEach((b) => b.classList.toggle("is-active", b.dataset.probeView === state.probeView));
+
     const tbl = document.getElementById("probeTable");
     tbl.replaceChildren();
     const thead = el("thead");
     const hRow = el("tr");
-    const cols = state.lang === "vi"
-      ? ["Mã", "Chế độ", "Ước tính UI", "Thực thu", "Độ trễ", "Trạng thái"]
-      : ["ID", "Mode", "UI estimate", "Billed", "Latency", "Result"];
-    cols.forEach((c, idx) => hRow.append(el("th", { class: idx >= 2 && idx <= 4 ? "num" : "" }, c)));
+    (state.lang === "vi" ? ["Mã", "Chế độ", "Ước tính UI", "Thực thu", "Độ trễ", "Trạng thái"] : ["ID", "Mode", "UI estimate", "Billed", "Latency", "Result"])
+      .forEach((c, i) => hRow.append(el("th", { class: i >= 2 && i <= 4 ? "num" : "" }, c)));
     thead.append(hRow);
     const tbody = el("tbody");
     window.HARNESS_DATA.probes.forEach((p) => {
       const tr = el("tr");
-      const statusTxt = p.status === "risk"
-        ? (state.lang === "vi" ? "Phát hiện phụ phí" : "Overhead finding")
-        : (state.lang === "vi" ? "Đạt / xác minh" : "Verified");
-      tr.append(
-        el("td", {}, p.id), el("td", {}, p.mode),
-        el("td", { class: "num" }, p.est), el("td", { class: "num" }, p.billed),
-        el("td", { class: "num" }, p.latency)
-      );
-      const stTd = el("td");
-      stTd.append(el("span", { class: `chip chip-${p.status}` }, statusTxt));
-      tr.append(stTd);
+      const badgeCls = p.status === "risk" ? "nb-badge-red" : "nb-badge-green";
+      const label = p.status === "risk" ? (state.lang === "vi" ? "Phụ phí ẩn" : "Overhead finding") : (state.lang === "vi" ? "Xác minh" : "Verified");
+      tr.append(el("td", {}, p.id), el("td", {}, p.mode), el("td", { class: "num" }, p.est), el("td", { class: "num" }, p.billed), el("td", { class: "num" }, p.latency));
+      const td = el("td");
+      td.append(el("span", { class: `nb-badge ${badgeCls}` }, label));
+      tr.append(td);
       tbody.append(tr);
     });
     tbl.append(thead, tbody);
@@ -308,12 +362,12 @@
     const cards = document.getElementById("probeCards");
     cards.replaceChildren();
     window.HARNESS_DATA.probes.forEach((p) => {
-      const card = el("article", { class: "probe-card" });
-      const head = el("div", { class: "probe-card-head" });
-      head.append(el("h3", {}, `${p.id}: ${p.mode}`), el("span", { class: "chip" }, `${p.billed} | ${p.latency}`));
-      const shotBtn = el("button", { type: "button", class: "thumb-btn" }, state.lang === "vi" ? "Mở ảnh chụp bằng chứng" : "Open evidence screenshot");
-      shotBtn.addEventListener("click", () => openLightbox(p.shot, `${p.id}: ${p.mode}`));
-      card.append(head, el("p", {}, t(p.summary)), el("pre", { class: "code-block" }, p.trace), shotBtn);
+      const card = el("article", { class: "nb-card nb-card-white nb-probe-card" });
+      const head = el("div", { class: "nb-probe-head" });
+      head.append(el("h3", {}, `${p.id}: ${p.mode}`), el("span", { class: `nb-badge ${p.status === "risk" ? "nb-badge-red" : "nb-badge-yellow"}` }, `${p.billed} | ${p.latency}`));
+      const btn = el("button", { type: "button", class: "nb-btn nb-btn-neutral nb-btn-sm" }, state.lang === "vi" ? "Mở ảnh chụp bằng chứng" : "Open evidence screenshot");
+      btn.addEventListener("click", () => openLightbox(p.shot, `${p.id}: ${p.mode}`));
+      card.append(head, el("p", {}, t(p.summary)), el("pre", { class: "nb-code" }, p.trace), btn);
       cards.append(card);
     });
   }
@@ -322,28 +376,30 @@
     const wrap = document.getElementById("overheadChartWrap");
     wrap.replaceChildren();
     const bars = [
-      { label: state.lang === "vi" ? "P2 TTS (204 cr)" : "P2 TTS (204 cr)", raw: 5.7, ovh: 198.3, ovhTxt: state.lang === "vi" ? "198,3 cr (97,2%)" : "198.3 cr (97.2%)" },
-      { label: state.lang === "vi" ? "P5 Tab Ảnh (380 cr)" : "P5 Image Tab (380 cr)", raw: 300, ovh: 80, ovhTxt: state.lang === "vi" ? "80 cr (21,1%)" : "80 cr (21.1%)" },
-      { label: state.lang === "vi" ? "Lịch sử 11:55 (19,5k)" : "11:55 Total (19.5k)", raw: 14236.6, ovh: 5300.8, ovhTxt: state.lang === "vi" ? "5.301 cr (27,1%)" : "5,301 cr (27.1%)" }
+      { label: state.lang === "vi" ? "P2 TTS (204 cr)" : "P2 TTS (204 cr)", rawPct: 2.8, rawTxt: "5.7 cr (2.8%)", ovhTxt: "198.3 cr (97.2%)" },
+      { label: state.lang === "vi" ? "P5 Tab Ảnh (380 cr)" : "P5 Image Tab (380 cr)", rawPct: 78.9, rawTxt: "300 cr (78.9%)", ovhTxt: "80 cr (21.1%)" },
+      { label: state.lang === "vi" ? "Lịch sử 11:55 (19.5k)" : "11:55 Total (19.5k)", rawPct: 72.9, rawTxt: "14,236.6 cr (72.9%)", ovhTxt: "5,300.8 cr (27.1%)" }
     ];
-    const svg = svgEl("svg", { viewBox: "0 0 580 176", role: "img", "aria-label": "Raw media cost vs orchestration overhead chart" });
-    bars.forEach((b, idx) => {
-      const y = 26 + idx * 50;
-      const total = b.raw + b.ovh;
-      const rawW = (b.raw / total) * 305;
-      const ovhW = (b.ovh / total) * 305;
-      svg.append(svgEl("text", { x: 0, y: y + 15, fill: "#111827", "font-size": 12, "font-weight": 600 }, b.label));
-      svg.append(svgEl("rect", { x: 160, y, width: Math.max(4, rawW), height: 22, rx: 3, fill: "#065f46" }));
-      svg.append(svgEl("rect", { x: 160 + Math.max(4, rawW), y, width: Math.max(4, ovhW), height: 22, rx: 3, fill: "#991b1b" }));
-      svg.append(svgEl("text", { x: 475, y: y + 15, fill: "#991b1b", "font-size": 11, "font-weight": 700 }, b.ovhTxt));
+    bars.forEach((b) => {
+      const item = el("div", { class: "nb-prog-item" });
+      const head = el("div", { class: "nb-prog-head" });
+      head.append(el("span", {}, b.label), el("span", { class: "nb-badge nb-badge-red" }, b.ovhTxt));
+      const track = el("div", { class: "nb-prog-track" });
+      const raw = el("div", { class: "nb-prog-raw" }); raw.style.width = `${b.rawPct}%`;
+      const ovh = el("div", { class: "nb-prog-ovh" }); ovh.style.width = `${100 - b.rawPct}%`;
+      track.append(raw, ovh);
+      const meta = el("div", { class: "nb-prog-meta" });
+      meta.append(el("span", {}, `${state.lang === "vi" ? "Media gốc" : "Raw media"}: ${b.rawTxt}`), el("span", {}, `${state.lang === "vi" ? "Điều phối/QC" : "Orchestration/QC"}: ${b.ovhTxt}`));
+      item.append(head, track, meta);
+      wrap.append(item);
     });
-    svg.append(
-      svgEl("rect", { x: 160, y: 158, width: 10, height: 10, rx: 2, fill: "#065f46" }),
-      svgEl("text", { x: 175, y: 167, fill: "#4b5563", "font-size": 10.5 }, state.lang === "vi" ? "Sinh media gốc" : "Raw media render"),
-      svgEl("rect", { x: 295, y: 158, width: 10, height: 10, rx: 2, fill: "#991b1b" }),
-      svgEl("text", { x: 310, y: 167, fill: "#4b5563", "font-size": 10.5 }, state.lang === "vi" ? "Điều phối / STT / QC" : "Orchestration / STT / QC")
-    );
-    wrap.append(svg);
+    const legend = el("div", { class: "nb-legend-inline" });
+    const l1 = el("span"); const s1 = el("span", { class: "nb-swatch" }); s1.style.background = "var(--chart-4)";
+    l1.append(s1, state.lang === "vi" ? "Sinh media gốc" : "Raw media render");
+    const l2 = el("span"); const s2 = el("span", { class: "nb-swatch" }); s2.style.background = "var(--chart-2)";
+    l2.append(s2, state.lang === "vi" ? "Điều phối / STT / QC" : "Orchestration / STT / QC");
+    legend.append(l1, l2);
+    wrap.append(legend);
 
     const tbl = document.getElementById("unitCostTable");
     tbl.replaceChildren();
@@ -363,11 +419,11 @@
     const mGrid = document.getElementById("modelGrid");
     mGrid.replaceChildren();
     window.HARNESS_ARCH.modelGroups.forEach((g) => {
-      const box = el("div", { class: "model-group" });
-      const head = el("div", { class: "model-group-head" });
-      head.append(el("h4", {}, t(g.name)), el("span", { class: "model-group-count" }, `${g.on}/${g.total}`));
+      const box = el("div", { class: "nb-model-box" });
+      const head = el("div", { class: "nb-model-box-head" });
+      head.append(el("h4", {}, t(g.name)), el("span", { class: "nb-badge nb-badge-neutral" }, `${g.on}/${g.total}`));
       box.append(head, el("p", {}, `${state.lang === "vi" ? "Bật:" : "On:"} ${g.enabled}`));
-      if (g.disabled) box.append(el("p", { class: "model-off" }, `${state.lang === "vi" ? "Tắt:" : "Off:"} ${g.disabled}`));
+      if (g.disabled) box.append(el("p", { class: "nb-model-off" }, `${state.lang === "vi" ? "Tắt:" : "Off:"} ${g.disabled}`));
       mGrid.append(box);
     });
   }
@@ -383,8 +439,9 @@
     const tbody = el("tbody");
     window.HARNESS_DATA.gaps.forEach((g) => {
       const tr = el("tr");
+      const badgeCls = g.sev === "risk" ? "nb-badge-red" : (g.sev === "unverified" ? "nb-badge-yellow" : "nb-badge-blue");
       const areaTd = el("td");
-      areaTd.append(el("span", { class: `chip chip-${g.sev}` }, t(g.area)));
+      areaTd.append(el("span", { class: `nb-badge ${badgeCls}` }, t(g.area)));
       tr.append(areaTd, el("td", {}, t(g.issue)), el("td", {}, t(g.fix)));
       tbody.append(tr);
     });
@@ -395,42 +452,101 @@
     window.HARNESS_DATA.limits[state.lang].forEach((txt) => ul.append(el("li", {}, txt)));
   }
 
+  function renderPaletteGrid() {
+    const grid = document.getElementById("paletteGrid");
+    grid.replaceChildren();
+    document.querySelectorAll("[data-color-mode]").forEach((b) => b.classList.toggle("is-active", b.dataset.colorMode === state.colorMode));
+    const list = window.NEO_PALETTES[state.colorMode] || [];
+    list.forEach((p) => {
+      const btn = el("button", { type: "button", class: `nb-palette-btn${state.paletteName === p.name ? " is-active" : ""}` });
+      const sw = el("div", { class: "nb-palette-swatches" });
+      [p.main, p.bg, p.c3, p.c4].forEach((col) => { const s = el("span"); s.style.background = col; sw.append(s); });
+      btn.append(sw, el("span", {}, p.label));
+      btn.addEventListener("click", () => { state.paletteName = p.name; applyPalette(); });
+      grid.append(btn);
+    });
+  }
+
+  function buildCmdItems(q) {
+    const items = [];
+    window.HARNESS_ARCH.nodes.forEach((n) => items.push({
+      label: `[Node] ${t(n.title)}`, tag: n.hyps.join(","),
+      run: () => { state.selectedNodeId = n.id; renderArchitecture(); document.getElementById("architecture").scrollIntoView({ behavior: "smooth" }); }
+    }));
+    window.HARNESS_DATA.hypotheses.forEach((h) => items.push({
+      label: `[${h.id}] ${t(h.title)}`, tag: h.layer,
+      run: () => jumpToHypothesis(h.id)
+    }));
+    window.HARNESS_DATA.probes.forEach((p) => items.push({
+      label: `[${p.id}] ${p.mode} (${p.billed})`, tag: p.latency,
+      run: () => document.getElementById("probes").scrollIntoView({ behavior: "smooth" })
+    }));
+    items.push({ label: state.lang === "vi" ? "Đổi ngôn ngữ -> English" : "Switch language -> Tiếng Việt", tag: "EN/VI", run: () => { state.lang = state.lang === "vi" ? "en" : "vi"; renderAll(); } });
+    items.push({ label: state.lang === "vi" ? "Mở bảng màu Neobrutalism" : "Open Neobrutalism Styling", tag: "Theme", run: () => openDialog("stylingDialog") });
+    items.push({ label: state.lang === "vi" ? "Xuất JSON báo cáo" : "Export audit JSON", tag: "JSON", run: exportJson });
+    const needle = q.trim().toLowerCase();
+    return needle ? items.filter((i) => `${i.label} ${i.tag}`.toLowerCase().includes(needle)) : items.slice(0, 12);
+  }
+
+  function renderCmdList() {
+    const list = document.getElementById("cmdList");
+    list.replaceChildren();
+    const items = buildCmdItems(document.getElementById("cmdInput").value);
+    if (!items.length) { list.append(el("div", { class: "nb-panel-note" }, "No matching commands.")); return; }
+    items.forEach((it) => {
+      const b = el("button", { type: "button", class: "nb-cmd-item" });
+      b.append(el("span", {}, it.label), el("span", { class: "nb-badge nb-badge-neutral" }, it.tag));
+      b.addEventListener("click", () => { closeDialog("cmdDialog"); it.run(); });
+      list.append(b);
+    });
+  }
+
+  function openDialog(id) {
+    document.getElementById(id).hidden = false;
+    if (id === "cmdDialog") {
+      document.getElementById("cmdInput").value = "";
+      renderCmdList();
+      setTimeout(() => document.getElementById("cmdInput").focus(), 20);
+    }
+    if (id === "stylingDialog") document.getElementById("btnOpenStyling").setAttribute("aria-expanded", "true");
+  }
+  function closeDialog(id) {
+    document.getElementById(id).hidden = true;
+    if (id === "lightbox") document.getElementById("lightboxImg").src = "";
+    if (id === "stylingDialog") document.getElementById("btnOpenStyling").setAttribute("aria-expanded", "false");
+  }
   function openLightbox(src, caption) {
-    const lb = document.getElementById("lightbox");
     document.getElementById("lightboxImg").src = src;
     document.getElementById("lightboxImg").alt = caption;
     document.getElementById("lightboxCaption").textContent = caption;
-    lb.hidden = false;
-  }
-
-  function closeLightbox() {
-    document.getElementById("lightbox").hidden = true;
-    document.getElementById("lightboxImg").src = "";
+    openDialog("lightbox");
   }
 
   function exportJson() {
     const payload = {
-      target: "dream.vita.day",
-      option: "A",
-      audited_date: "2026-12-22",
+      target: "dream.vita.day", option: "A", audited_date: "2026-12-22",
       credit_accounting: { before: 49958, after: 49281, total_spent: 677, cap: 1200 },
       architecture_nodes: window.HARNESS_ARCH.nodes.length,
       model_catalog: { total: 69, enabled: 48, org_disabled: 21 },
-      hypotheses: window.HARNESS_DATA.hypotheses,
-      probes: window.HARNESS_DATA.probes,
-      gaps: window.HARNESS_DATA.gaps
+      hypotheses: window.HARNESS_DATA.hypotheses, probes: window.HARNESS_DATA.probes, gaps: window.HARNESS_DATA.gaps
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = el("a", { href: url, download: "vita-dream-harness-audit-day2.json" });
-    document.body.append(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
+    document.body.append(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    showToast(state.lang === "vi" ? "Đã xuất JSON báo cáo." : "Exported audit JSON.");
+  }
+
+  function copyOneLiner() {
+    const txt = document.getElementById("submissionCommentText").textContent;
+    navigator.clipboard?.writeText(txt).then(() => {
+      showToast(state.lang === "vi" ? "Đã sao chép dòng tóm tắt nộp bài." : "Copied submission one-liner.");
+    }).catch(() => {});
   }
 
   function renderAll() {
     applyStaticI18n();
+    renderMarquee();
     renderKpis();
     renderArchitecture();
     renderFilters();
@@ -438,27 +554,34 @@
     renderProbes();
     renderEconomics();
     renderGapsAndLimits();
+    renderPaletteGrid();
   }
 
-  document.querySelectorAll(".lang-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.lang = btn.dataset.lang;
-      renderAll();
-    });
+  // Event bindings
+  document.querySelectorAll(".nb-mini-tab").forEach((b) => b.addEventListener("click", () => { state.lang = b.dataset.lang; renderAll(); }));
+  document.querySelectorAll("[data-probe-view]").forEach((b) => b.addEventListener("click", () => { state.probeView = b.dataset.probeView; renderProbes(); }));
+  document.querySelectorAll("[data-color-mode]").forEach((b) => b.addEventListener("click", () => {
+    state.colorMode = b.dataset.colorMode;
+    state.paletteName = window.NEO_PALETTES[state.colorMode][0].name;
+    applyPalette();
+  }));
+  document.getElementById("hypSearch").addEventListener("input", (ev) => { state.hypQuery = ev.target.value; renderHypotheses(); });
+  document.getElementById("toggleExpandAll").addEventListener("change", (ev) => {
+    if (ev.target.checked) window.HARNESS_DATA.hypotheses.forEach((h) => state.openHyps.add(h.id));
+    else state.openHyps.clear();
+    renderHypotheses();
   });
   document.getElementById("btnExportJson").addEventListener("click", exportJson);
-  document.getElementById("btnCopyComment").addEventListener("click", () => {
-    const txt = document.getElementById("submissionCommentText").textContent;
-    const btn = document.getElementById("btnCopyComment");
-    navigator.clipboard?.writeText(txt).then(() => {
-      const old = btn.textContent;
-      btn.textContent = state.lang === "vi" ? "Đã sao chép" : "Copied";
-      setTimeout(() => { btn.textContent = old; }, 1400);
-    }).catch(() => {});
+  document.getElementById("btnCopyComment").addEventListener("click", copyOneLiner);
+  document.getElementById("btnCopyBanner").addEventListener("click", copyOneLiner);
+  document.getElementById("btnOpenStyling").addEventListener("click", () => openDialog("stylingDialog"));
+  document.getElementById("btnOpenCmd").addEventListener("click", () => openDialog("cmdDialog"));
+  document.getElementById("cmdInput").addEventListener("input", renderCmdList);
+  document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => closeDialog(b.dataset.close)));
+  document.addEventListener("keydown", (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "k") { ev.preventDefault(); openDialog("cmdDialog"); }
+    if (ev.key === "Escape") { ["stylingDialog", "cmdDialog", "lightbox"].forEach(closeDialog); }
   });
-  document.getElementById("lightboxClose").addEventListener("click", closeLightbox);
-  document.getElementById("lightboxBackdrop").addEventListener("click", closeLightbox);
-  document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeLightbox(); });
 
   renderAll();
 })();

@@ -4,205 +4,310 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Inside Vita Dream: Reverse-Engineered Agent Harness</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='3' y='3' width='7' height='7' rx='1.5' stroke='%231e3a8a' stroke-width='2'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1.5' stroke='%231e3a8a' stroke-width='2'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5' stroke='%231e3a8a' stroke-width='2'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1.5' fill='%231e3a8a'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='4' fill='%235294ff' stroke='%23000' stroke-width='3'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-size='18' font-weight='800' fill='%23000'%3EA%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..700&family=Be+Vietnam+Pro:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="container topbar-inner">
-      <a class="brand" href="#overview" aria-label="Home">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2" />
-            <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2" />
-            <rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2" />
-            <rect x="14" y="14" width="7" height="7" rx="1.5" fill="currentColor" />
-            <path d="M10 6.5H14M6.5 10V14M17.5 10V14M10 17.5H14" stroke="currentColor" stroke-width="1.6" />
-          </svg>
-        </span>
-        <span class="brand-text" data-i18n="brandTitle">Day 2 Option A</span>
-      </a>
+  <!-- Neobrutalism top banner (from hire-me-banner pattern) -->
+  <div class="nb-banner" id="topBanner">
+    <div class="nb-banner-inner">
+      <span class="nb-banner-text" data-i18n="bannerText">Day 2 Option A submission: 5 live probes (677 / 1,200 cr), 14 tagged hypotheses, 12 evidence screenshots.</span>
+      <button type="button" class="nb-banner-btn" id="btnCopyBanner" data-i18n="btnCopy">Copy one-liner</button>
+    </div>
+  </div>
 
-      <nav class="nav-links" aria-label="Sections">
-        <a href="#architecture" data-i18n="navArch">Architecture</a>
-        <a href="#hypotheses" data-i18n="navHyp">Hypotheses</a>
-        <a href="#probes" data-i18n="navProbes">Probes</a>
-        <a href="#economics" data-i18n="navEcon">Economics</a>
-        <a href="#gaps" data-i18n="navGaps">Gaps</a>
-      </nav>
+  <!-- Neobrutalism Navbar (h-[70px], border-b-4 border-black) -->
+  <header class="nb-navbar">
+    <div class="container nb-navbar-inner">
+      <div class="nb-nav-left">
+        <a class="nb-logo" href="#overview" aria-label="Home">
+          <span class="nb-logo-box">A</span>
+          <span class="nb-logo-label" data-i18n="brandTitle">Vita Dream Harness</span>
+        </a>
+        <nav class="nb-nav-links" aria-label="Sections">
+          <a href="#architecture" data-i18n="navArch">Architecture</a>
+          <a href="#hypotheses" data-i18n="navHyp">Hypotheses</a>
+          <a href="#probes" data-i18n="navProbes">Probes</a>
+          <a href="#economics" data-i18n="navEcon">Economics</a>
+          <a href="#gaps" data-i18n="navGaps">Gaps</a>
+        </nav>
+      </div>
 
-      <div class="topbar-actions">
-        <div class="lang-switch" role="group" aria-label="Language">
-          <button type="button" class="lang-btn is-active" data-lang="en">EN</button>
-          <button type="button" class="lang-btn" data-lang="vi">VI</button>
+      <div class="nb-nav-right">
+        <button type="button" class="nb-btn nb-btn-neutral nb-btn-sm nb-search-btn" id="btnOpenCmd" aria-label="Search commands">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <span class="nb-hide-xs" data-i18n="btnSearch">Search</span>
+          <kbd class="nb-kbd nb-hide-xs">Ctrl K</kbd>
+        </button>
+
+        <button type="button" class="nb-btn nb-btn-neutral nb-btn-sm" id="btnOpenStyling" aria-haspopup="dialog" aria-expanded="false">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+          <span class="nb-hide-sm" data-i18n="btnTheme">Styling</span>
+        </button>
+
+        <div class="nb-tabs-mini" role="group" aria-label="Language">
+          <button type="button" class="nb-mini-tab is-active" data-lang="en">EN</button>
+          <button type="button" class="nb-mini-tab" data-lang="vi">VI</button>
         </div>
-        <button type="button" class="btn-secondary" id="btnExportJson" data-i18n="btnExport">Export JSON</button>
+
+        <button type="button" class="nb-btn nb-btn-default nb-btn-sm" id="btnExportJson" data-i18n="btnExport">Export JSON</button>
       </div>
     </div>
   </header>
 
   <main>
-    <section id="overview" class="section hero">
-      <div class="container">
-        <div class="hero-meta">
-          <span class="chip chip-observed" data-i18n="heroBadge">Black-box audit + 5 live probes</span>
-          <span class="hero-date" data-i18n="heroDate">Target: dream.vita.day | Audited 22/12/2026</span>
+    <!-- Hero Section with Neobrutalism 70x70 Grid & Star1 / Star14 SVG shapes -->
+    <section id="overview" class="nb-hero nb-grid-70">
+      <svg class="nb-star nb-star-left" viewBox="0 0 200 200" aria-hidden="true">
+        <path d="M158.682 195 100 127.008 41.219 195l43.344-79.687L5 77.551l85.5 18.732L100 5l9.5 91.283L195 77.65l-79.661 37.663z" fill="var(--chart-3)" stroke="#000" stroke-width="5"/>
+      </svg>
+      <svg class="nb-star nb-star-right" viewBox="0 0 200 200" aria-hidden="true">
+        <path d="m100 5 10.403 29.319 18.954-24.67.833 31.1 25.65-17.606-8.817 29.834 29.834-8.817-17.605 25.65 31.098.833-24.669 18.954L195 100l-29.319 10.403 24.669 18.954-31.098.833 17.605 25.65-29.834-8.817 8.817 29.834-25.65-17.605-.833 31.098-18.954-24.669L100 195l-10.403-29.319-18.954 24.669-.833-31.098-25.65 17.605 8.817-29.834-29.834 8.817 17.605-25.65-31.098-.833 24.669-18.954L5 100l29.319-10.403-24.67-18.954 31.1-.833-17.606-25.65 29.834 8.817-8.817-29.834 25.65 17.605.833-31.098 18.954 24.669z" fill="var(--chart-4)" stroke="#000" stroke-width="5"/>
+      </svg>
+
+      <div class="container nb-hero-inner">
+        <div class="nb-badge-row">
+          <span class="nb-badge nb-badge-green" data-i18n="heroBadge">Black-box audit + 5 live probes</span>
+          <span class="nb-badge nb-badge-yellow" data-i18n="heroDate">Target: dream.vita.day | 22/12/2026</span>
+          <span class="nb-badge nb-badge-neutral">Neo-Brutalism UI</span>
         </div>
-        <h1 data-i18n="heroTitle">Reverse engineering Vita Dream's agent harness</h1>
-        <p class="hero-lead" data-i18n="heroLead">
-          Evidence-backed architectural inference of how Vita Dream orchestrates multimodal agents, executes shell tools across two isolation tiers, injects implicit user memory, enforces safety guardrails, bills orchestration overhead, and routes human-in-the-loop reviews. Every claim below traces to live latency measurements, credit deltas, JSON schemas, HTTP errors, UI affordances, or expanded tool logs.
+
+        <h1 class="nb-hero-title" data-i18n="heroTitle">Reverse engineering Vita Dream's agent harness</h1>
+
+        <p class="nb-hero-lead" data-i18n="heroLead">
+          Evidence-backed architectural inference of how Vita Dream orchestrates multimodal agents, executes shell tools across two isolation tiers, injects implicit user memory, enforces safety guardrails, bills orchestration overhead, and routes human-in-the-loop reviews.
         </p>
 
-        <div class="kpi-grid" id="kpiGrid"></div>
+        <div class="nb-hero-cta">
+          <a href="#architecture" class="nb-btn nb-btn-default nb-btn-lg" data-i18n="ctaDiagram">Inspect architecture</a>
+          <a href="#hypotheses" class="nb-btn nb-btn-neutral nb-btn-lg" data-i18n="ctaHyps">Browse 14 hypotheses</a>
+          <a href="#probes" class="nb-btn nb-btn-reverse nb-btn-lg" data-i18n="ctaProbes">See P1 to P5 traces</a>
+        </div>
 
-        <div class="submit-strip">
-          <div class="submit-strip-text">
-            <strong data-i18n="commentLabel">Submission summary (Option A):</strong>
-            <span id="submissionCommentText" data-i18n="commentText">A: Two-tier shell (read-only resource shell vs ephemeral /workspace sandbox), implicit personal memory precedence (user > memory > guidelines), and uncapped self-QC loops causing 35.8x overhead on TTS and +26.7% unquoted overhead on direct image mode.</span>
+        <div class="nb-kpi-grid" id="kpiGrid"></div>
+
+        <!-- Neobrutalism Alert component for Submission one-liner -->
+        <div class="nb-alert nb-alert-main" role="region" aria-label="Submission summary">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+          <div class="nb-alert-content">
+            <div class="nb-alert-title" data-i18n="commentLabel">Submission summary (Option A)</div>
+            <div class="nb-alert-desc" id="submissionCommentText" data-i18n="commentText">A: Two-tier shell (read-only resource shell vs ephemeral /workspace sandbox), implicit personal memory precedence (current turn > personal memory > brand guidelines), and uncapped self-QC loops causing 35.8x overhead on TTS and +26.7% unquoted overhead on direct Image mode (677 cr across 5 live probes).</div>
           </div>
-          <button type="button" class="btn-primary" id="btnCopyComment" data-i18n="btnCopy">Copy one-liner</button>
+          <button type="button" class="nb-btn nb-btn-neutral nb-btn-sm" id="btnCopyComment" data-i18n="btnCopy">Copy one-liner</button>
         </div>
       </div>
     </section>
 
-    <section id="architecture" class="section">
+    <!-- Neobrutalism Marquee strip (exact dual-track CSS marquee from repo) -->
+    <div class="nb-marquee" aria-label="Key measured facts">
+      <div class="nb-marquee-track" id="marqueeTrack1"></div>
+      <div class="nb-marquee-track nb-marquee-track-2" id="marqueeTrack2" aria-hidden="true"></div>
+    </div>
+
+    <!-- Architecture Diagram Section (component-preview 40x40 grid) -->
+    <section id="architecture" class="nb-section nb-section-alt">
       <div class="container">
-        <div class="section-head">
+        <div class="nb-section-head">
           <div>
+            <span class="nb-badge nb-badge-main" data-i18n="secTag1">Section 01</span>
             <h2 data-i18n="archTitle">Inferred harness architecture</h2>
-            <p class="section-sub" data-i18n="archSub">Click any component to inspect observed behavior, exact evidence tags, linked hypotheses, and runtime notes. Solid lines mark directly observed flows; dashed lines mark inferred internal boundaries.</p>
+            <p class="nb-section-sub" data-i18n="archSub">Click any box to inspect observed behavior, evidence tags, and linked hypotheses. Solid lines mark directly observed flows; dashed lines mark inferred internal boundaries.</p>
           </div>
-          <div class="legend" aria-label="Diagram legend">
-            <span class="legend-item"><span class="legend-swatch swatch-observed"></span><span data-i18n="legendObserved">Directly observed</span></span>
-            <span class="legend-item"><span class="legend-swatch swatch-inferred"></span><span data-i18n="legendInferred">Strong inference</span></span>
-            <span class="legend-item"><span class="legend-swatch swatch-risk"></span><span data-i18n="legendRisk">Gap or failure point</span></span>
+          <div class="nb-legend" aria-label="Diagram legend">
+            <span class="nb-badge nb-badge-green" data-i18n="legendObserved">Directly observed</span>
+            <span class="nb-badge nb-badge-blue" data-i18n="legendInferred">Strong inference</span>
+            <span class="nb-badge nb-badge-red" data-i18n="legendRisk">Gap or failure point</span>
           </div>
         </div>
 
-        <div class="arch-layout">
-          <div class="diagram-card">
-            <div class="diagram-scroll">
+        <div class="nb-arch-layout">
+          <div class="nb-card nb-diagram-card nb-grid-40">
+            <div class="nb-diagram-scroll">
               <svg id="harnessSvg" viewBox="0 0 980 560" role="img" aria-label="Vita Dream agent harness architecture diagram"></svg>
             </div>
           </div>
-          <aside class="inspector-card" id="archInspector" aria-live="polite"></aside>
+          <aside class="nb-card nb-card-white nb-inspector-card" id="archInspector" aria-live="polite"></aside>
         </div>
       </div>
     </section>
 
-    <section id="hypotheses" class="section">
+    <!-- Hypotheses Accordion Section -->
+    <section id="hypotheses" class="nb-section nb-grid-70">
       <div class="container">
-        <div class="section-head">
+        <div class="nb-section-head">
           <div>
+            <span class="nb-badge nb-badge-yellow" data-i18n="secTag2">Section 02</span>
             <h2 data-i18n="hypTitle">Evidence-tagged hypotheses ledger</h2>
-            <p class="section-sub" data-i18n="hypSub">14 falsifiable claims covering orchestration loop, tool interface, context and memory, guardrails, human-in-the-loop gates, and contract drift. Each card links exact observations and how to falsify it.</p>
+            <p class="nb-section-sub" data-i18n="hypSub">14 falsifiable claims covering orchestration loop, tool interface, context and memory, guardrails, human-in-the-loop gates, and contract drift.</p>
           </div>
-          <div class="hyp-count" id="hypCount"></div>
+          <div class="nb-badge nb-badge-neutral" id="hypCount"></div>
         </div>
 
-        <div class="filter-bar" id="layerFilters" role="tablist" aria-label="Filter by harness layer"></div>
-        <div class="filter-bar filter-bar-secondary" id="confFilters" aria-label="Filter by confidence"></div>
-        <div class="hyp-list" id="hypList"></div>
+        <div class="nb-card nb-card-white nb-controls-card">
+          <div class="nb-tabs-wrap">
+            <div class="nb-tabs-list" id="layerFilters" role="tablist" aria-label="Filter by harness layer"></div>
+          </div>
+          <div class="nb-controls-row">
+            <input type="search" class="nb-input" id="hypSearch" placeholder="Filter hypotheses by keyword, tool, or probe..." aria-label="Search hypotheses" />
+            <div class="nb-conf-group" id="confFilters" aria-label="Filter by confidence"></div>
+            <label class="nb-switch-row">
+              <input type="checkbox" class="nb-switch-input" id="toggleExpandAll" />
+              <span class="nb-switch-track" aria-hidden="true"><span class="nb-switch-thumb"></span></span>
+              <span class="nb-switch-label" data-i18n="lblExpandAll">Expand all</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="nb-accordion-grid" id="hypList"></div>
       </div>
     </section>
 
-    <section id="probes" class="section">
+    <!-- Active Probes Section (Tabs: Table vs Trace Cards) -->
+    <section id="probes" class="nb-section nb-section-alt">
       <div class="container">
-        <div class="section-head">
+        <div class="nb-section-head">
           <div>
+            <span class="nb-badge nb-badge-green" data-i18n="secTag3">Section 03</span>
             <h2 data-i18n="probeTitle">Controlled active probes (P1 to P5)</h2>
-            <p class="section-sub" data-i18n="probeSub">Executed under a hard 1,200 credit ceiling on 22/12/2026. Total verified delta: 49,958 to 49,281 = 677 credits spent (matching session headers 204 + 51 + 42 + 380 = 677). No legal safety policy modal was accepted.</p>
+            <p class="nb-section-sub" data-i18n="probeSub">Executed under a hard 1,200 credit ceiling on 22/12/2026. Verified delta: 49,958 to 49,281 = 677 credits spent (exact match with session headers 204 + 51 + 42 + 380).</p>
+          </div>
+          <div class="nb-tabs-list" role="tablist" aria-label="Probe view mode">
+            <button type="button" class="nb-tab-trigger is-active" data-probe-view="both" data-i18n="viewBoth">All views</button>
+            <button type="button" class="nb-tab-trigger" data-probe-view="table" data-i18n="viewTable">Summary table</button>
+            <button type="button" class="nb-tab-trigger" data-probe-view="cards" data-i18n="viewCards">Trace cards</button>
           </div>
         </div>
 
-        <div class="table-wrap">
-          <table class="data-table" id="probeTable"></table>
+        <div id="probeTableWrap" class="nb-table-shell">
+          <table class="nb-table" id="probeTable"></table>
         </div>
 
-        <div class="probe-cards" id="probeCards"></div>
+        <div class="nb-probe-cards" id="probeCards"></div>
       </div>
     </section>
 
-    <section id="economics" class="section">
+    <!-- Unit Economics & Model Catalog -->
+    <section id="economics" class="nb-section nb-grid-70">
       <div class="container">
-        <div class="section-head">
+        <div class="nb-section-head">
           <div>
+            <span class="nb-badge nb-badge-purple" data-i18n="secTag4">Section 04</span>
             <h2 data-i18n="econTitle">Unit economics and model routing surface</h2>
-            <p class="section-sub" data-i18n="econSub">Combined view of historical analytics snapshot (11:55, 22/12/2026: 19,537.4 credits across 29 artifacts and 28 sessions) and live probe measurements, plus the 69-model workspace catalog (48 enabled, 21 disabled at org level).</p>
+            <p class="nb-section-sub" data-i18n="econSub">Combined view of historical analytics snapshot (11:55, 22/12/2026: 19,537.4 credits across 29 artifacts and 28 sessions), live probes, and the 69-model workspace catalog.</p>
           </div>
         </div>
 
-        <div class="econ-grid">
-          <div class="panel">
+        <div class="nb-econ-grid">
+          <div class="nb-card nb-card-white nb-panel">
             <h3 data-i18n="chartTitle">Raw media cost vs orchestration overhead</h3>
-            <p class="panel-note" data-i18n="chartNote">Exact measured credit splits from live probes P2 and P5 plus the 11:55 historical analytics snapshot.</p>
-            <div id="overheadChartWrap"></div>
+            <p class="nb-panel-note" data-i18n="chartNote">Measured splits using Neobrutalism Progress bars (exact credit totals).</p>
+            <div class="nb-progress-stack" id="overheadChartWrap"></div>
           </div>
 
-          <div class="panel">
+          <div class="nb-card nb-card-white nb-panel nb-panel-table">
             <h3 data-i18n="unitTableTitle">Observed unit costs (/analytics snapshot 11:55)</h3>
-            <div class="table-wrap">
-              <table class="data-table" id="unitCostTable"></table>
+            <div class="nb-table-shell nb-table-inner">
+              <table class="nb-table" id="unitCostTable"></table>
             </div>
           </div>
         </div>
 
-        <div class="panel model-panel">
-          <div class="model-panel-head">
+        <div class="nb-card nb-card-white nb-panel nb-model-panel">
+          <div class="nb-model-head">
             <div>
               <h3 data-i18n="modelCatalogTitle">Model catalog surface (69 total: 48 enabled, 21 disabled)</h3>
-              <p class="panel-note" data-i18n="modelCatalogNote">Org-level gating confirmed in Settings > Model. No default model label, pricing card, or rate-limit metadata is exposed on the Model tab.</p>
+              <p class="nb-panel-note" data-i18n="modelCatalogNote">Org-level gating confirmed in Settings > Model. No default model label, pricing card, or rate-limit metadata appears on the Model tab.</p>
             </div>
+            <span class="nb-badge nb-badge-yellow">48 enabled / 21 off</span>
           </div>
-          <div class="model-grid" id="modelGrid"></div>
+          <div class="nb-model-grid" id="modelGrid"></div>
         </div>
       </div>
     </section>
 
-    <section id="gaps" class="section">
+    <!-- Gaps & Honesty Boundary -->
+    <section id="gaps" class="nb-section nb-section-alt">
       <div class="container">
-        <div class="section-head">
+        <div class="nb-section-head">
           <div>
+            <span class="nb-badge nb-badge-red" data-i18n="secTag5">Section 05</span>
             <h2 data-i18n="gapsTitle">Verified gaps, limits, and harness upgrades</h2>
-            <p class="section-sub" data-i18n="gapsSub">Actionable findings separated from explicitly unverified boundaries. Nothing outside observed behavior is claimed as fact.</p>
+            <p class="nb-section-sub" data-i18n="gapsSub">Actionable findings separated cleanly from explicitly unverified boundaries.</p>
           </div>
         </div>
 
-        <div class="table-wrap">
-          <table class="data-table" id="gapsTable"></table>
+        <div class="nb-table-shell">
+          <table class="nb-table" id="gapsTable"></table>
         </div>
 
-        <div class="panel unverified-panel">
-          <h3 data-i18n="limitsTitle">Explicitly unverified scope (honesty boundary)</h3>
-          <ul class="clean-list" id="limitsList"></ul>
+        <div class="nb-alert nb-alert-destructive nb-limits-alert" role="note">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <div class="nb-alert-content">
+            <div class="nb-alert-title" data-i18n="limitsTitle">Explicitly unverified scope (honesty boundary)</div>
+            <ul class="nb-clean-list" id="limitsList"></ul>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="footer">
-    <div class="container footer-inner">
+  <footer class="nb-footer">
+    <div class="container nb-footer-inner">
       <span data-i18n="footerLeft">Le Song Thao | VinSmart Future Day 2 Option A | Workspace UUIDs redacted</span>
-      <span data-i18n="footerRight">Static HTML/CSS/JS | Evidence captured 22/12/2026 | No secrets stored</span>
+      <span data-i18n="footerRight">Styled with ekmas/neobrutalism-components tokens | Evidence 22/12/2026</span>
     </div>
   </footer>
 
-  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Evidence screenshot preview">
-    <div class="lightbox-backdrop" id="lightboxBackdrop"></div>
-    <div class="lightbox-content">
-      <div class="lightbox-bar">
-        <span id="lightboxCaption"></span>
-        <button type="button" class="btn-secondary" id="lightboxClose" data-i18n="btnClose">Close</button>
+  <!-- Styling Customizer Dialog (from colors.ts monochromatic + duotone palettes) -->
+  <div class="nb-dialog" id="stylingDialog" hidden role="dialog" aria-modal="true" aria-labelledby="stylingTitle">
+    <div class="nb-dialog-overlay" data-close="stylingDialog"></div>
+    <div class="nb-dialog-content nb-dialog-sm">
+      <div class="nb-dialog-header">
+        <h3 id="stylingTitle" data-i18n="stylingTitle">Neobrutalism Styling</h3>
+        <button type="button" class="nb-btn nb-btn-neutral nb-btn-xs" data-close="stylingDialog" aria-label="Close">X</button>
       </div>
-      <div class="lightbox-body">
+      <div class="nb-tabs-list" role="tablist" aria-label="Color mode">
+        <button type="button" class="nb-tab-trigger is-active" data-color-mode="monochromatic">Monochromatic</button>
+        <button type="button" class="nb-tab-trigger" data-color-mode="duotone">Duotone</button>
+      </div>
+      <div class="nb-palette-grid" id="paletteGrid"></div>
+    </div>
+  </div>
+
+  <!-- Command Palette Dialog (Ctrl+K, exact square command.tsx pattern) -->
+  <div class="nb-dialog" id="cmdDialog" hidden role="dialog" aria-modal="true" aria-label="Command palette">
+    <div class="nb-dialog-overlay" data-close="cmdDialog"></div>
+    <div class="nb-dialog-content nb-cmd-content">
+      <div class="nb-cmd-input-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="search" class="nb-cmd-input" id="cmdInput" placeholder="Jump to hypothesis, diagram node, probe, or action..." />
+        <button type="button" class="nb-btn nb-btn-neutral nb-btn-xs" data-close="cmdDialog">Esc</button>
+      </div>
+      <div class="nb-cmd-list" id="cmdList"></div>
+    </div>
+  </div>
+
+  <!-- Evidence Lightbox Dialog -->
+  <div class="nb-dialog" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Evidence screenshot preview">
+    <div class="nb-dialog-overlay" data-close="lightbox"></div>
+    <div class="nb-dialog-content nb-dialog-lg">
+      <div class="nb-dialog-header">
+        <span id="lightboxCaption"></span>
+        <button type="button" class="nb-btn nb-btn-neutral nb-btn-xs" data-close="lightbox" data-i18n="btnClose">Close</button>
+      </div>
+      <div class="nb-lightbox-body nb-grid-40">
         <img id="lightboxImg" src="" alt="" />
       </div>
     </div>
   </div>
 
+  <!-- Toast feedback -->
+  <div class="nb-toast" id="nbToast" hidden role="status" aria-live="polite"></div>
+
+  <script src="data-palettes.js"></script>
   <script src="data-architecture.js"></script>
   <script src="data-hypotheses.js"></script>
   <script src="app.js"></script>

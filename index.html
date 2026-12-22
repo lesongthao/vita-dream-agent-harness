@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Inside Vita Dream: Reverse-Engineered Agent Harness</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect x='3' y='3' width='7' height='7' rx='1.5' stroke='%231e3a8a' stroke-width='2'/%3E%3Crect x='14' y='3' width='7' height='7' rx='1.5' stroke='%231e3a8a' stroke-width='2'/%3E%3Crect x='3' y='14' width='7' height='7' rx='1.5' stroke='%231e3a8a' stroke-width='2'/%3E%3Crect x='14' y='14' width='7' height='7' rx='1.5' fill='%231e3a8a'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="#overview" aria-label="Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" stroke="currentColor" stroke-width="2" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" fill="currentColor" />
+            <path d="M10 6.5H14M6.5 10V14M17.5 10V14M10 17.5H14" stroke="currentColor" stroke-width="1.6" />
+          </svg>
+        </span>
+        <span class="brand-text" data-i18n="brandTitle">Day 2 Option A</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#architecture" data-i18n="navArch">Architecture</a>
+        <a href="#hypotheses" data-i18n="navHyp">Hypotheses</a>
+        <a href="#probes" data-i18n="navProbes">Probes</a>
+        <a href="#economics" data-i18n="navEcon">Economics</a>
+        <a href="#gaps" data-i18n="navGaps">Gaps</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn is-active" data-lang="en">EN</button>
+          <button type="button" class="lang-btn" data-lang="vi">VI</button>
+        </div>
+        <button type="button" class="btn-secondary" id="btnExportJson" data-i18n="btnExport">Export JSON</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="overview" class="section hero">
+      <div class="container">
+        <div class="hero-meta">
+          <span class="chip chip-observed" data-i18n="heroBadge">Black-box audit + 5 live probes</span>
+          <span class="hero-date" data-i18n="heroDate">Target: dream.vita.day | Audited 22/12/2026</span>
+        </div>
+        <h1 data-i18n="heroTitle">Reverse engineering Vita Dream's agent harness</h1>
+        <p class="hero-lead" data-i18n="heroLead">
+          Evidence-backed architectural inference of how Vita Dream orchestrates multimodal agents, executes shell tools across two isolation tiers, injects implicit user memory, enforces safety guardrails, bills orchestration overhead, and routes human-in-the-loop reviews. Every claim below traces to live latency measurements, credit deltas, JSON schemas, HTTP errors, UI affordances, or expanded tool logs.
+        </p>
+
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <div class="submit-strip">
+          <div class="submit-strip-text">
+            <strong data-i18n="commentLabel">Submission summary (Option A):</strong>
+            <span id="submissionCommentText" data-i18n="commentText">A: Two-tier shell (read-only resource shell vs ephemeral /workspace sandbox), implicit personal memory precedence (user > memory > guidelines), and uncapped self-QC loops causing 35.8x overhead on TTS and +26.7% unquoted overhead on direct image mode.</span>
+          </div>
+          <button type="button" class="btn-primary" id="btnCopyComment" data-i18n="btnCopy">Copy one-liner</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 data-i18n="archTitle">Inferred harness architecture</h2>
+            <p class="section-sub" data-i18n="archSub">Click any component to inspect observed behavior, exact evidence tags, linked hypotheses, and runtime notes. Solid lines mark directly observed flows; dashed lines mark inferred internal boundaries.</p>
+          </div>
+          <div class="legend" aria-label="Diagram legend">
+            <span class="legend-item"><span class="legend-swatch swatch-observed"></span><span data-i18n="legendObserved">Directly observed</span></span>
+            <span class="legend-item"><span class="legend-swatch swatch-inferred"></span><span data-i18n="legendInferred">Strong inference</span></span>
+            <span class="legend-item"><span class="legend-swatch swatch-risk"></span><span data-i18n="legendRisk">Gap or failure point</span></span>
+          </div>
+        </div>
+
+        <div class="arch-layout">
+          <div class="diagram-card">
+            <div class="diagram-scroll">
+              <svg id="harnessSvg" viewBox="0 0 980 560" role="img" aria-label="Vita Dream agent harness architecture diagram"></svg>
+            </div>
+          </div>
+          <aside class="inspector-card" id="archInspector" aria-live="polite"></aside>
+        </div>
+      </div>
+    </section>
+
+    <section id="hypotheses" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 data-i18n="hypTitle">Evidence-tagged hypotheses ledger</h2>
+            <p class="section-sub" data-i18n="hypSub">14 falsifiable claims covering orchestration loop, tool interface, context and memory, guardrails, human-in-the-loop gates, and contract drift. Each card links exact observations and how to falsify it.</p>
+          </div>
+          <div class="hyp-count" id="hypCount"></div>
+        </div>
+
+        <div class="filter-bar" id="layerFilters" role="tablist" aria-label="Filter by harness layer"></div>
+        <div class="filter-bar filter-bar-secondary" id="confFilters" aria-label="Filter by confidence"></div>
+        <div class="hyp-list" id="hypList"></div>
+      </div>
+    </section>
+
+    <section id="probes" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 data-i18n="probeTitle">Controlled active probes (P1 to P5)</h2>
+            <p class="section-sub" data-i18n="probeSub">Executed under a hard 1,200 credit ceiling on 22/12/2026. Total verified delta: 49,958 to 49,281 = 677 credits spent (matching session headers 204 + 51 + 42 + 380 = 677). No legal safety policy modal was accepted.</p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="probeTable"></table>
+        </div>
+
+        <div class="probe-cards" id="probeCards"></div>
+      </div>
+    </section>
+
+    <section id="economics" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 data-i18n="econTitle">Unit economics and model routing surface</h2>
+            <p class="section-sub" data-i18n="econSub">Combined view of historical analytics snapshot (11:55, 22/12/2026: 19,537.4 credits across 29 artifacts and 28 sessions) and live probe measurements, plus the 69-model workspace catalog (48 enabled, 21 disabled at org level).</p>
+          </div>
+        </div>
+
+        <div class="econ-grid">
+          <div class="panel">
+            <h3 data-i18n="chartTitle">Raw media cost vs orchestration overhead</h3>
+            <p class="panel-note" data-i18n="chartNote">Exact measured credit splits from live probes P2 and P5 plus the 11:55 historical analytics snapshot.</p>
+            <div id="overheadChartWrap"></div>
+          </div>
+
+          <div class="panel">
+            <h3 data-i18n="unitTableTitle">Observed unit costs (/analytics snapshot 11:55)</h3>
+            <div class="table-wrap">
+              <table class="data-table" id="unitCostTable"></table>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel model-panel">
+          <div class="model-panel-head">
+            <div>
+              <h3 data-i18n="modelCatalogTitle">Model catalog surface (69 total: 48 enabled, 21 disabled)</h3>
+              <p class="panel-note" data-i18n="modelCatalogNote">Org-level gating confirmed in Settings > Model. No default model label, pricing card, or rate-limit metadata is exposed on the Model tab.</p>
+            </div>
+          </div>
+          <div class="model-grid" id="modelGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="gaps" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2 data-i18n="gapsTitle">Verified gaps, limits, and harness upgrades</h2>
+            <p class="section-sub" data-i18n="gapsSub">Actionable findings separated from explicitly unverified boundaries. Nothing outside observed behavior is claimed as fact.</p>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="gapsTable"></table>
+        </div>
+
+        <div class="panel unverified-panel">
+          <h3 data-i18n="limitsTitle">Explicitly unverified scope (honesty boundary)</h3>
+          <ul class="clean-list" id="limitsList"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span data-i18n="footerLeft">Le Song Thao | VinSmart Future Day 2 Option A | Workspace UUIDs redacted</span>
+      <span data-i18n="footerRight">Static HTML/CSS/JS | Evidence captured 22/12/2026 | No secrets stored</span>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Evidence screenshot preview">
+    <div class="lightbox-backdrop" id="lightboxBackdrop"></div>
+    <div class="lightbox-content">
+      <div class="lightbox-bar">
+        <span id="lightboxCaption"></span>
+        <button type="button" class="btn-secondary" id="lightboxClose" data-i18n="btnClose">Close</button>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightboxImg" src="" alt="" />
+      </div>
+    </div>
+  </div>
+
+  <script src="data-architecture.js"></script>
+  <script src="data-hypotheses.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
